@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebGen IDE - Editor Profesional</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/material-darker.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/xml/xml.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            color: white;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        
+        .panel {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .panel-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-content {
+            padding: 0;
+            height: 600px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .CodeMirror {
+            height: 600px !important;
+            font-size: 14px;
+            font-family: 'Courier New', monospace;
+        }
+        
+        #code-editor {
+            width: 100%;
+            height: 600px;
+            padding: 15px;
+            border: none;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            box-sizing: border-box;
+            resize: none;
+            background: #263238;
+            color: #eeffff;
+        }
+        
+        #preview {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
+            color: white;
+        }
+        
+        .crud-panel {
+            grid-column: 1 / -1;
+        }
+        
+        .crud-spec {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            height: 200px;
+            overflow: auto;
+            margin: 10px 0;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+        }
+        
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .file-links {
+            display: flex;
+            gap: 15px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        
+        .file-link {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 15px;
+            background: #e9ecef;
+            border-radius: 6px;
+            text-decoration: none;
+            color: #495057;
+            transition: all 0.3s ease;
+        }
+        
+        .file-link:hover {
+            background: #dee2e6;
+            transform: translateY(-2px);
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin: 15px 0;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        @media (max-width: 1200px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-code"></i> WebGen IDE Profesional</h1>
+        <p>Sistema de compilación web integrado - Conectado al compilador Python</p>
+    </div>
+    
+    <div class="container">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fas fa-edit"></i>
+                    <h3>Editor de Código WebGen</h3>
+                </div>
+                <div style="color: rgba(255,255,255,0.8); font-size: 0.9em;">
+                    <i class="fas fa-lightbulb"></i> Lenguaje personalizado
+                </div>
+            </div>
+            <div class="panel-content">
+                <textarea id="code-editor">pagina MiSitioWeb
+titulo "Mi Página Personal"
+subtitulo "Bienvenido a WebGen v2.0"
+linea doble
+
+menu
+opcion "🏠 Inicio" enlace "index.html"
+opcion "📝 Blog" enlace "blog.html"
+opcion "📞 Contacto" enlace "contacto.html"
+
+texto "Bienvenido a mi sitio web personal."
+
+boton "📥 Descargar CV" enlace "file:///C:/Users/DELL/Downloads/PERSONAL/CV-ISIC-SANCHEZ-CONTRERAS-SINUHE.pdf"
+boton "🔗 LinkedIn" enlace "linkedin.com/in/sinuhé-sánchez-contreras-256319379"
+
+seccion SobreMi
+texto "Soy desarrollador web apasionado por la tecnología."
+lista "HTML5, CSS3, JavaScript, Python"
+
+tarjeta "Proyecto Destacado"
+texto "Sistema de gestión web integrado con compilador de lenguaje personalizado."
+imagen "https://webescuela.com/wp-content/uploads/2020/08/desarrollador-web.png"
+fin tarjeta
+
+seccion Proyectos
+subtitulo "Mis últimos trabajos"
+texto "Algunos de mis proyectos recientes:"
+lista "Aplicación web responsiva, API REST, Sistema CRUD"
+
+enlace "Ver más proyectos" enlace "projects.html"
+
+fin pagina</textarea>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fas fa-eye"></i>
+                    <h3>Vista Previa en Tiempo Real</h3>
+                </div>
+                <div style="color: rgba(255,255,255,0.8); font-size: 0.9em;">
+                    <i class="fas fa-sync-alt"></i> Actualización automática
+                </div>
+            </div>
+            <div class="panel-content">
+                <iframe id="preview" src="about:blank"></iframe>
+            </div>
+        </div>
+        
+        <div class="panel crud-panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fas fa-database"></i>
+                    <h3>Resultados de Compilación</h3>
+                </div>
+                <div style="color: rgba(255,255,255,0.8); font-size: 0.9em;">
+                    <i class="fas fa-cogs"></i> Conectado al compilador Python
+                </div>
+            </div>
+            <div class="panel-content" style="height: auto; padding: 20px;">
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="compilarCodigo()">
+                        <i class="fas fa-play"></i> Compilar y Generar
+                    </button>
+                    <button class="btn btn-success" onclick="descargarHtml()">
+                        <i class="fas fa-download"></i> Descargar HTML
+                    </button>
+                    <button class="btn" onclick="mostrarAyuda()" style="background: linear-gradient(135deg, #17a2b8 0%, #138496 100%); color: white;">
+                        <i class="fas fa-question-circle"></i> Referencia
+                    </button>
+                    
+                </div>
+                
+                <div id="status"></div>
+                
+                <div class="stats" id="stats" style="display: none;">
+                    <div class="stat-card">
+                        <div class="stat-number" id="stat-campos">0</div>
+                        <div class="stat-label">CAMPOS</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="stat-tabla">1</div>
+                        <div class="stat-label">TABLA</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="stat-bd">1</div>
+                        <div class="stat-label">BASE DE DATOS</div>
+                    </div>
+                </div>
+                
+                <div class="file-links" id="file-links" style="display: none;">
+                    <a href="#" class="file-link" id="link-html">
+                        <i class="fas fa-file-code"></i> Ver HTML Generado
+                    </a>
+                </div>
+                
+                <h4 style="margin: 15px 0 10px 0;">Especificación CRUD Generada:</h4>
+                <pre id="crud-output" class="crud-spec">Ejecuta la compilación para ver los resultados...</pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inicializar editor
+        const textarea = document.getElementById('code-editor');
+        let editor;
+
+        // Esperar a que CodeMirror se cargue completamente
+        window.addEventListener('load', function() {
+            if (typeof CodeMirror !== 'undefined') {
+                try {
+                    editor = CodeMirror.fromTextArea(textarea, {
+                        mode: 'xml',
+                        theme: 'material-darker',
+                        lineNumbers: true,
+                        indentUnit: 2,
+                        smartIndent: true,
+                        electricChars: true,
+                        matchBrackets: true,
+                        autoCloseBrackets: true,
+                        lineWrapping: true
+                    });
+                    editor.setSize('100%', '600px');
+                    console.log('✅ CodeMirror cargado correctamente');
+                } catch (e) {
+                    console.error('❌ Error al inicializar CodeMirror:', e);
+                    usarEditorSimple();
+                }
+            } else {
+                console.warn('⚠️ CodeMirror no disponible, usando editor simple');
+                usarEditorSimple();
+            }
+
+            // Compilar al cargar
+            setTimeout(() => {
+                if (editor) compilarCodigo();
+            }, 1000);
+        });
+
+        function usarEditorSimple() {
+            textarea.style.display = 'block';
+            
+            editor = {
+                getValue: () => textarea.value,
+                setValue: (v) => { textarea.value = v; },
+                on: (event, cb) => {
+                    if (event === 'change') {
+                        textarea.addEventListener('input', cb);
+                    }
+                }
+            };
+        }
+
+        async function compilarCodigo() {
+            const codigo = editor.getValue();
+            const status = document.getElementById('status');
+            const crudOutput = document.getElementById('crud-output');
+            
+            status.innerHTML = '<div class="status"><i class="fas fa-spinner fa-spin"></i> Compilando...</div>';
+            
+            try {
+                const response = await fetch('/compilar', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ codigo: codigo })
+                });
+                
+                const resultado = await response.json();
+                
+                if (resultado.success) {
+                    window.ultimoHtml = resultado.html;
+
+                    crudOutput.textContent = "✅ Solo HTML generado (CRUD desactivado)";
+
+                    const linkHtml = document.getElementById('link-html');
+                    linkHtml.href = '/pagina_generada.html';
+                    linkHtml.target = '_blank';
+                    document.getElementById('file-links').style.display = 'flex';
+
+                    document.getElementById('stats').style.display = 'none';
+
+                    const blob = new Blob([resultado.html], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    document.getElementById('preview').src = url;
+
+                    // Mostrar errores si existen
+                    if (resultado.errores && resultado.errores.length > 0) {
+                        let mensajeErrores = '<div class="status error"><i class="fas fa-exclamation-circle"></i> <strong>Se encontraron ' + resultado.errores.length + ' error(es):</strong><br><div style="margin-top: 10px; background: #fff; padding: 10px; border-radius: 6px; max-height: 250px; overflow-y: auto;">';
+                        resultado.errores.forEach(err => {
+                            mensajeErrores += `<div style="margin-bottom: 12px; border-left: 3px solid #dc3545; padding-left: 8px; padding-top: 4px; padding-bottom: 4px;">
+                                <strong>Línea ${err.linea}:</strong> ${err.error}<br>
+                                <small style="color: #666;">📝 <code style="background: #f5f5f5; padding: 2px 4px; border-radius: 3px;">${err.contenido}</code></small><br>
+                                <small style="color: #0066cc;">💡 ${err.sugerencia}</small>
+                            </div>`;
+                        });
+                        mensajeErrores += '</div></div>';
+                        status.innerHTML = mensajeErrores;
+                    } else {
+                        status.innerHTML = `<div class="status success">
+                            <i class="fas fa-check-circle"></i> ${resultado.message}
+                        </div>`;
+                    }
+
+                } else {
+                    throw new Error(resultado.error);
+                }
+                
+            } catch (error) {
+                const mensaje = error && error.message ? error.message : String(error);
+                status.innerHTML = `<div class="status error">
+                    <i class="fas fa-exclamation-triangle"></i> Error: ${mensaje}<br>
+                    <small>¿El servidor está en marcha? Ejecuta en PowerShell:</small>
+                    <pre style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;color:#111">cd C:\\LenguAuto\\PROYECTOU2; python servidor_universal.py</pre>
+                </div>`;
+            }
+        }
+        
+        function descargarHtml() {
+            const html = window.ultimoHtml;
+            if (!html) {
+                alert('No hay HTML generado. Compila primero.');
+                return;
+            }
+
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'pagina_generada.html';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function mostrarAyuda() {
+            const ayuda = `REFERENCIA DE COMANDOS WEBGEN v2.0
+=====================================
+
+ESTRUCTURA BÁSICA:
+  pagina <nombre>              - Inicia la página
+  fin pagina                   - Finaliza la página
+
+CONTENIDO:
+  titulo "Texto"               - Título principal
+  subtitulo "Texto"            - Subtítulo
+  texto "Texto"                - Párrafo
+  linea simple|doble           - Línea separadora
+
+NAVEGACIÓN:
+  menu                         - Inicia menú
+  opcion "Texto" enlace "url"  - Opción en menú
+  enlace "Texto" enlace "url"  - Enlace simple
+  boton "Texto" enlace "url"   - Botón destacado
+
+CONTENEDOR:
+  seccion <nombre>             - Sección de contenido
+  tarjeta "Título"             - Tarjeta/card
+  fin tarjeta                  - Cierra tarjeta
+
+ELEMENTOS:
+  imagen "url"                 - Inserta imagen
+  lista "Item1, Item2, Item3"  - Lista con items
+
+CRUD (avanzado):
+  base_datos <nombre>
+  tabla <nombre>
+  campo <nombre>`;
+            alert(ayuda);
+        }
+
+        async function probarServidor() {
+            const status = document.getElementById('status');
+            status.innerHTML = '<div class="status"><i class="fas fa-spinner fa-spin"></i> Comprobando servidor...</div>';
+            try {
+                const resp = await fetch('/');
+                if (resp.ok) {
+                    status.innerHTML = '<div class="status success"><i class="fas fa-check-circle"></i> Servidor disponible (respuesta OK).</div>';
+                } else {
+                    status.innerHTML = `<div class="status error"><i class="fas fa-exclamation-triangle"></i> Servidor respondió con estado ${resp.status}.</div>`;
+                }
+            } catch (e) {
+                status.innerHTML = `<div class="status error"><i class="fas fa-exclamation-triangle"></i> No se puede conectar al servidor: ${e.message}.<br>Inicia el servidor con: <pre style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;color:#111">cd C:\\LenguAuto\\PROYECTOU2; python servidor_universal.py</pre></div>`;
+            }
+        }
+        
+        // Compilar automáticamente después de 2 segundos de inactividad
+        let timeoutId;
+        
+        function setupAutoCompile() {
+            if (editor && editor.on) {
+                editor.on('change', () => {
+                    clearTimeout(timeoutId);
+                    timeoutId = setTimeout(compilarCodigo, 2000);
+                });
+            }
+        }
+        
+        // Configurar auto-compilación después de cargar el editor
+        setTimeout(setupAutoCompile, 1500);
+    </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "database": "",
+  "table": "",
+  "fields": [
+    "texto nombre \"Tu nombre\"",
+    "email email \"tu@email.com\"",
+    "textarea mensaje \"Tu mensaje\""
+  ]
+}

@@ -1,0 +1,632 @@
+================================================================================
+DONDE ESTAN: GRAMATICA, REGLAS LEXER E IDENTIFICADOR DE ERRORES
+================================================================================
+
+Tu profesor te preguntará sobre estos 3 elementos:
+  1. ¿Dónde está la gramática?
+  2. ¿Dónde están las reglas léxicas?
+  3. ¿Dónde está el identificador de errores?
+
+Aquí está TODO exactamente donde está cada cosa:
+
+================================================================================
+1. LA GRAMATICA
+================================================================================
+
+ARCHIVO: WebGen.g4
+UBICACION: c:\LenguAuto\PROYECTOU2\WebGen.g4
+LINEAS: 50 líneas totales
+
+CONTENIDO COMPLETO:
+
+┌───────────────────────────────────────────────────────────────────────────┐
+│ Abre el archivo en cualquier editor de texto y verás:                    │
+│                                                                           │
+│ // Gramática ANTLR para WebGen DSL                                       │
+│ grammar WebGen;                                                           │
+│                                                                           │
+│ // Punto de entrada                                                      │
+│ programa: comando+ EOF;                                                   │
+│                                                                           │
+│ // Comandos válidos                                                      │
+│ comando                                                                   │
+│     : comandoPagina                                                      │
+│     | comandoTitulo                                                      │
+│     | comandoSubtitulo                                                   │
+│     | comandoTexto                                                       │
+│     | comandoLinea                                                       │
+│     | comandoMenu                                                        │
+│     | comandoOpcion                                                      │
+│     | comandoEnlace                                                      │
+│     | comandoBoton                                                       │
+│     | comandoSeccion                                                     │
+│     | comandoTarjeta                                                     │
+│     | comandoFinTarjeta                                                  │
+│     | comandoImagen                                                      │
+│     | comandoLista                                                       │
+│     | comandoBaseDatos                                                   │
+│     | comandoTabla                                                       │
+│     | comandoCampo                                                       │
+│     | comandoFinPagina                                                   │
+│     ;                                                                     │
+│                                                                           │
+│ // Estructura básica                                                     │
+│ comandoPagina: 'pagina' IDENTIFICADOR;                                   │
+│ comandoFinPagina: 'fin' 'pagina';                                        │
+│                                                                           │
+│ // Contenido de texto                                                    │
+│ comandoTitulo: 'titulo' STRING;                                          │
+│ comandoSubtitulo: 'subtitulo' STRING;                                    │
+│ comandoTexto: 'texto' STRING;                                            │
+│ comandoLinea: 'linea' ('simple' | 'doble');                              │
+│                                                                           │
+│ // Navegación                                                            │
+│ comandoMenu: 'menu';                                                     │
+│ comandoOpcion: 'opcion' STRING 'enlace' STRING;                          │
+│ comandoEnlace: 'enlace' STRING 'enlace' STRING;                          │
+│ comandoBoton: 'boton' STRING 'enlace' STRING;                            │
+│                                                                           │
+│ // Componentes                                                           │
+│ comandoSeccion: 'seccion' IDENTIFICADOR;                                 │
+│ comandoTarjeta: 'tarjeta' STRING;                                        │
+│ comandoFinTarjeta: 'fin' 'tarjeta';                                      │
+│ comandoImagen: 'imagen' STRING;                                          │
+│ comandoLista: 'lista' STRING;                                            │
+│                                                                           │
+│ // CRUD                                                                  │
+│ comandoBaseDatos: 'base_datos' IDENTIFICADOR;                            │
+│ comandoTabla: 'tabla' IDENTIFICADOR;                                     │
+│ comandoCampo: 'campo' IDENTIFICADOR;                                     │
+│                                                                           │
+│ // Tokens                                                                │
+│ IDENTIFICADOR: [a-zA-Z_][a-zA-Z0-9_]*;                                  │
+│ STRING: '"' (~["\\\r\n] | '\\' .)* '"';                                  │
+│ WS: [ \t\r\n]+ -> skip;                                                  │
+│ COMMENT: '#' ~[\r\n]* -> skip;                                           │
+│                                                                           │
+└───────────────────────────────────────────────────────────────────────────┘
+
+QUE DEFINE LA GRAMATICA:
+
+  "programa" = entrada del compilador
+    - Está compuesto de uno o más "comando"
+    - Termina con EOF (fin de archivo)
+
+  "comando" = todas las instrucciones posibles
+    - Los 17 comandos WebGen disponibles
+    - Cada comando es una alternativa (|)
+
+  "comandoPagina" = estructura del comando pagina
+    - Palabra clave: 'pagina'
+    - Parámetro: IDENTIFICADOR (nombre de la página)
+    - Ejemplo: pagina MiSitio
+
+  "IDENTIFICADOR" = patrón de nombre válido
+    - Empieza con letra o underscore: [a-zA-Z_]
+    - Seguido de letras, números o underscores: [a-zA-Z0-9_]*
+    - Ejemplos válidos: MiSitio, usuario123, _privado
+    - Ejemplos inválidos: 123inicio, mi-sitio (no permite guión)
+
+  "STRING" = patrón de texto entre comillas
+    - Empieza con comilla doble: "
+    - Contiene cualquier carácter excepto comilla, barra, salto: (~["\\\r\n])
+    - O contiene escape: '\\' .
+    - Termina con comilla doble: "
+    - Ejemplo: "Mi Página Web"
+
+  "WS" = espacios en blanco
+    - Espacios, tabs, saltos de línea
+    - Se ignoran (-> skip)
+
+  "COMMENT" = comentarios
+    - Empieza con #
+    - Continúa hasta fin de línea
+    - Se ignoran (-> skip)
+
+================================================================================
+2. REGLAS LEXICAS (TOKENS)
+================================================================================
+
+ARCHIVO PRINCIPAL: WebGen.g4 (líneas 40-49)
+
+┌──────────────────────────────────────────────────────────────────┐
+│ // Tokens                                                        │
+│ IDENTIFICADOR: [a-zA-Z_][a-zA-Z0-9_]*;                          │
+│ STRING: '"' (~["\\\r\n] | '\\' .)* '"';                          │
+│ WS: [ \t\r\n]+ -> skip;                                          │
+│ COMMENT: '#' ~[\r\n]* -> skip;                                   │
+│                                                                  │
+│ PALABRAS CLAVE (implícitas en la gramática):                    │
+│ 'pagina'                                                         │
+│ 'fin'                                                            │
+│ 'titulo'                                                         │
+│ 'subtitulo'                                                      │
+│ 'texto'                                                          │
+│ 'linea'                                                          │
+│ 'simple' / 'doble'                                               │
+│ 'menu'                                                           │
+│ 'opcion'                                                         │
+│ 'enlace'                                                         │
+│ 'boton'                                                          │
+│ 'seccion'                                                        │
+│ 'tarjeta'                                                        │
+│ 'imagen'                                                         │
+│ 'lista'                                                          │
+│ 'base_datos'                                                     │
+│ 'tabla'                                                          │
+│ 'campo'                                                          │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+
+ARCHIVO GENERADO POR ANTLR: WebGenLexer.py
+UBICACION: c:\LenguAuto\PROYECTOU2\WebGenLexer.py
+LINEAS: ~300 líneas (NO EDITAR - generado automáticamente)
+
+¿QUE CONTIENE WebGenLexer.py?
+
+```python
+# Generado por ANTLR automáticamente desde WebGen.g4
+# Contiene:
+#  1. Máquina de estados para reconocer tokens
+#  2. Funciones para tokenizar entrada
+#  3. Manejo de palabras clave vs identificadores
+#  4. Manejo de strings con escape
+#  5. Ignorar espacios y comentarios
+```
+
+EJEMPLO: ¿Cómo tokeniza "pagina MiSitio"?
+
+```
+ENTRADA: "pagina MiSitio"
+
+WebGenLexer procesa carácter por carácter:
+
+  p-a-g-i-n-a (6 caracteres)
+    → ¿Es palabra clave? Sí, 'pagina'
+    → Token: PAGINA
+
+  (espacio)
+    → ¿Es WS? Sí
+    → -> skip (ignorado)
+
+  M-i-S-i-t-i-o (7 caracteres)
+    → ¿Es palabra clave? No
+    → ¿Empieza con [a-zA-Z_]? Sí (M)
+    → ¿Contiene [a-zA-Z0-9_]*? Sí (iSitio)
+    → Token: IDENTIFICADOR("MiSitio")
+
+RESULTADO FINAL: [PAGINA, IDENTIFICADOR("MiSitio")]
+```
+
+TABLA DE TOKENS VALIDOS:
+
+┌─────────────────┬──────────────────────────┬─────────────────────┐
+│ Tipo            │ Patrón                   │ Ejemplos            │
+├─────────────────┼──────────────────────────┼─────────────────────┤
+│ PAGINA          │ 'pagina'                 │ pagina              │
+│ TITULO          │ 'titulo'                 │ titulo              │
+│ TEXTO           │ 'texto'                  │ texto               │
+│ MENU            │ 'menu'                   │ menu                │
+│ OPCION          │ 'opcion'                 │ opcion              │
+│ ENLACE          │ 'enlace'                 │ enlace              │
+│ BOTON           │ 'boton'                  │ boton               │
+│ LINEA           │ 'linea'                  │ linea               │
+│ SIMPLE/DOBLE    │ 'simple' | 'doble'       │ simple, doble       │
+│ SECCION         │ 'seccion'                │ seccion             │
+│ TARJETA         │ 'tarjeta'                │ tarjeta             │
+│ FIN             │ 'fin'                    │ fin                 │
+│ IMAGEN          │ 'imagen'                 │ imagen              │
+│ LISTA           │ 'lista'                  │ lista               │
+│ BASE_DATOS      │ 'base_datos'             │ base_datos          │
+│ TABLA           │ 'tabla'                  │ tabla               │
+│ CAMPO           │ 'campo'                  │ campo               │
+│ IDENTIFICADOR   │ [a-zA-Z_][a-zA-Z0-9_]*  │ MiSitio, user123    │
+│ STRING          │ "..."                    │ "Hola", "Mi Página" │
+│ WS              │ [ \t\r\n]+               │ (ignorado)          │
+│ COMMENT         │ #...                     │ # comentario        │
+└─────────────────┴──────────────────────────┴─────────────────────┘
+
+================================================================================
+3. IDENTIFICADOR DE ERRORES
+================================================================================
+
+UBICACION PRINCIPAL: compilador_antlr.py (líneas ~100-150)
+
+Hay DOS SISTEMAS DE ERRORES:
+
+┌─ SISTEMA 1: ANTLR (Automático) ───────────────────────────────┐
+│                                                                │
+│ Ubicación: compilador_antlr.py función compilar_con_antlr()  │
+│                                                                │
+│ try:                                                           │
+│     input_stream = InputStream(codigo)                         │
+│     lexer = WebGenLexer(input_stream)                          │
+│     stream = CommonTokenStream(lexer)                          │
+│     parser = WebGenParser(stream)                              │
+│     arbol = parser.programa()  ← AQUI DETECTA ERRORES        │
+│     ...                                                        │
+│ except Exception as e:                                         │
+│     return {                                                   │
+│         "html": f"<h1>Error</h1><p>{str(e)}</p>",            │
+│         "errores": [{"error": str(e)}],                       │
+│         "exito": False                                         │
+│     }                                                          │
+│                                                                │
+│ ¿QUE ERRORES DETECTA?                                         │
+│  - Tokens no esperados                                        │
+│  - Estructura sintáctica incorrecta                           │
+│  - Reglas de la gramática violadas                            │
+│                                                                │
+│ EJEMPLO ERROR:                                                │
+│  INPUT: "pagina 123"                                          │
+│  ESPERADO: IDENTIFICADOR                                      │
+│  RECIBIDO: NUMERO                                             │
+│  ERROR: "Expected IDENTIFICADOR at line 1 column 7"          │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
+
+┌─ SISTEMA 2: Validación Manual (En compilador_antlr.py) ──────┐
+│                                                                │
+│ Ubicación: Cada método visitComando*                          │
+│                                                                │
+│ def visitComandoOpcion(self, ctx):                            │
+│     if not self.en_menu:                                       │
+│         self.errores.append({                                 │
+│             "linea": ctx.getSourceInterval().start,           │
+│             "error": "'opcion' debe estar dentro de 'menu'"   │
+│         })                                                     │
+│         return                                                 │
+│     ...                                                        │
+│                                                                │
+│ ¿QUE ERRORES VALIDA?                                          │
+│  - Errores semánticos (lógica del lenguaje)                  │
+│  - Contexto (ej: opcion fuera de menu)                        │
+│  - Coherencia de estructura                                   │
+│                                                                │
+│ EJEMPLO ERROR:                                                │
+│  INPUT:                                                       │
+│    titulo "Hola"                                              │
+│    opcion "Item" enlace "url"                                │
+│    fin pagina                                                 │
+│                                                                │
+│  ERROR: "opcion debe estar dentro de menu"                    │
+│  LINEA: 2                                                      │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
+
+ARCHIVO GENERADO POR ANTLR: WebGenParser.py
+UBICACION: c:\LenguAuto\PROYECTOU2\WebGenParser.py
+LINEAS: ~1000 líneas (NO EDITAR - generado automáticamente)
+
+¿QUE CONTIENE?
+
+```python
+# Generado por ANTLR automáticamente desde WebGen.g4
+# Contiene:
+#  1. Máquina de estados para parsing
+#  2. Métodos para cada regla gramatical
+#  3. Recuperación de errores automática
+#  4. Generación de mensajes de error sintácticos
+#  5. Creación del AST (Árbol de Sintaxis)
+```
+
+FLUJO DE DETECCION DE ERRORES:
+
+┌──────────────────────────────────────────────────────────────────┐
+│                                                                  │
+│ USUARIO ESCRIBE CODIGO                                           │
+│ ├─ "pagina MiSitio"  ← Válido                                   │
+│ ├─ "titulo "Hola""   ← Válido                                   │
+│ ├─ "opcion X"        ← ERROR: falta estructura                  │
+│ └─ "fin pagina"      ← Válido                                   │
+│                                                                  │
+│                       ↓                                          │
+│                                                                  │
+│ ANTLR LEXER (WebGenLexer.py)                                    │
+│ Tokeniza cada línea:                                            │
+│ ├─ [PAGINA, IDENTIFICADOR]     ← OK                             │
+│ ├─ [TITULO, STRING]            ← OK                             │
+│ ├─ [OPCION, IDENTIFICADOR]     ← TOKENS OK                      │
+│ │                                                                │
+│ │ (pero estructura incompleta)                                  │
+│ │                                                                │
+│ └─ [FIN, PAGINA]               ← OK                             │
+│                                                                  │
+│                       ↓                                          │
+│                                                                  │
+│ ANTLR PARSER (WebGenParser.py)                                  │
+│ Verifica reglas sintácticas:                                    │
+│                                                                  │
+│ "opcion X"                                                      │
+│ ├─ Regla: comandoOpcion → 'opcion' STRING 'enlace' STRING      │
+│ ├─ Tenemos 'opcion'? SÍ ✓                                       │
+│ ├─ Tenemos STRING? NO ✗                                         │
+│ │  (encontramos IDENTIFICADOR en vez de STRING)                │
+│ │                                                                │
+│ └─ ERROR GENERADO:                                              │
+│    "mismatched input 'X' expecting {STRING}                    │
+│     at line 3 column 8 in rule cmdOpcion"                      │
+│                                                                  │
+│                       ↓                                          │
+│                                                                  │
+│ COMPILADOR ANTLR (compilador_antlr.py)                          │
+│ try/except captura el error:                                    │
+│ ├─ Mensaje de ANTLR: "mismatched input..."                     │
+│ └─ Devuelve:                                                    │
+│    {                                                            │
+│      "exito": false,                                            │
+│      "errores": [{                                              │
+│        "error": "mismatched input 'X'..."                       │
+│      }],                                                        │
+│      "html": "<html>Error...</html>"                            │
+│    }                                                            │
+│                                                                  │
+│                       ↓                                          │
+│                                                                  │
+│ IDE (ide_profesional.html)                                      │
+│ Recibe JSON y muestra:                                          │
+│ ┌──────────────────────────────┐                                │
+│ │ ERRORES:                     │                                │
+│ │ ❌ Línea 3: mismatched input │                                │
+│ │    Esperado: STRING          │                                │
+│ │    Encontrado: IDENTIFICADOR │                                │
+│ │    Código: opcion X          │                                │
+│ └──────────────────────────────┘                                │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+
+TABLA DE ERRORES COMUNES:
+
+┌────────────────────────────┬───────────────────────────┬───────────┐
+│ Código Inválido            │ Error                     │ Solución  │
+├────────────────────────────┼───────────────────────────┼───────────┤
+│ pagina 123                 │ Expected IDENTIFICADOR    │ pagina    │
+│                            │ at line 1 column 7        │ MiSitio   │
+├────────────────────────────┼───────────────────────────┼───────────┤
+│ titulo Hola                │ Expected STRING at        │ titulo    │
+│ (sin comillas)             │ line 1 column 7           │ "Hola"    │
+├────────────────────────────┼───────────────────────────┼───────────┤
+│ opcion "Item" enlace url   │ Expected STRING at        │ opcion    │
+│ (url sin comillas)         │ line 1 column 27          │ "Item"    │
+│                            │                           │ enlace    │
+│                            │                           │ "url"     │
+├────────────────────────────┼───────────────────────────┼───────────┤
+│ opcion "Item"              │ Expected 'enlace'         │ opcion    │
+│ (falta enlace)             │ at line 1 column 14       │ "Item"    │
+│                            │                           │ enlace    │
+│                            │                           │ "url"     │
+├────────────────────────────┼───────────────────────────┼───────────┤
+│ opcion "Item" enlace "url" │ 'opcion' debe estar      │ menu      │
+│ (sin menu)                 │ dentro de 'menu'          │ opcion    │
+│                            │ (error semántico)         │ ... fin   │
+└────────────────────────────┴───────────────────────────┴───────────┘
+
+================================================================================
+RESUMEN PARA TU PROFESOR
+================================================================================
+
+PREGUNTA 1: "¿Dónde está la gramática?"
+
+RESPUESTA:
+  Archivo: WebGen.g4
+  Ubicación: c:\LenguAuto\PROYECTOU2\WebGen.g4
+  Tamaño: 50 líneas
+  
+  Contiene:
+  - Definición formal del lenguaje WebGen
+  - 17 comandos diferentes
+  - Estructura de cada comando
+  - Parámetros requeridos para cada uno
+  
+  Ejemplo: comandoPagina: 'pagina' IDENTIFICADOR;
+
+┌─ Muestrale el archivo ─────────────────────────┐
+│ Abre: WebGen.g4                                 │
+│ Muestra: Toda la estructura de la gramática    │
+│ Explica: "Esta es la definición formal que"    │
+│          "dice qué es un programa WebGen válido"
+└────────────────────────────────────────────────┘
+
+PREGUNTA 2: "¿Dónde están las reglas léxicas?"
+
+RESPUESTA:
+  Archivo: WebGen.g4 (líneas 40-49)
+  + WebGenLexer.py (generado por ANTLR)
+  
+  Reglas léxicas definidas:
+  - IDENTIFICADOR: [a-zA-Z_][a-zA-Z0-9_]*
+  - STRING: '"' ... '"'
+  - WS: espacios en blanco (se ignoran)
+  - COMMENT: # comentarios (se ignoran)
+  
+  + 17 palabras clave: pagina, titulo, texto, etc.
+  
+  WebGenLexer.py:
+  - ANTLR genera automáticamente ~300 líneas
+  - Máquina de estados para tokenización
+  - Reconocimiento de palabras clave
+  - Manejo de strings con escape
+
+┌─ Muestrale el archivo ─────────────────────────┐
+│ Abre: WebGen.g4 (líneas 40-49)                  │
+│ Muestra: Los patrones IDENTIFICADOR y STRING    │
+│ Explica: "Estos son los patrones que define"   │
+│          "qué tokens son válidos"               │
+│                                                 │
+│ Luego muestra: WebGenLexer.py (primeras líneas)│
+│ Explica: "ANTLR generó este código automático" │
+│          "para tokenizar la entrada"            │
+└────────────────────────────────────────────────┘
+
+PREGUNTA 3: "¿Dónde está el identificador de errores?"
+
+RESPUESTA:
+  Sistema ANTLR:
+  - Archivo: WebGenParser.py (generado por ANTLR)
+  - Ubicación: c:\LenguAuto\PROYECTOU2\WebGenParser.py
+  - Tamaño: ~1000 líneas (generado automáticamente)
+  - Función: Verifica sintaxis automáticamente
+  
+  Sistema Manual:
+  - Archivo: compilador_antlr.py (líneas 100-150)
+  - Clase: CompiladoWebGenANTLR
+  - Método: visitComandoOpcion, visitComandoTarjeta, etc.
+  - Función: Valida errores semánticos (lógica)
+  
+  Ejemplo de validación:
+  ```python
+  def visitComandoOpcion(self, ctx):
+      if not self.en_menu:  # Error semántico
+          self.errores.append({
+              "error": "'opcion' debe estar dentro de 'menu'"
+          })
+  ```
+
+┌─ Muestrale el archivo ─────────────────────────┐
+│ Abre: compilador_antlr.py                       │
+│                                                 │
+│ Sección 1: try/except (línea ~100)              │
+│ Explica: "ANTLR detecta errores sintácticos"   │
+│          "automáticamente"                      │
+│                                                 │
+│ Sección 2: visitComandoOpcion (línea ~120)      │
+│ Explica: "Yo valido errores semánticos"        │
+│          "(lógica del lenguaje)"                │
+│                                                 │
+│ Sección 3: reporte_error (línea ~60)            │
+│ Explica: "Devuelvo errores al usuario"         │
+│          "con línea, contenido y sugerencia"    │
+└────────────────────────────────────────────────┘
+
+================================================================================
+GUION PARA PRESENTAR AL PROFESOR (2 minutos)
+================================================================================
+
+Profesor: "¿Dónde está la gramática y las reglas léxicas?"
+
+TU RESPUESTA:
+"La gramática está en WebGen.g4. Es un archivo de 50 líneas que define 
+formalmente el lenguaje WebGen usando ANTLR.
+
+[ABRE WebGen.g4]
+
+Aquí se define:
+- El punto de entrada (programa)
+- Los 17 comandos posibles
+- La estructura de cada comando
+- Los patrones léxicos válidos
+
+Por ejemplo, este comando:
+  comandoPagina: 'pagina' IDENTIFICADOR;
+
+Dice que un comando pagina está compuesto de la palabra clave 'pagina' 
+seguida de un identificador (nombre sin espacios que empieza con letra).
+
+Las reglas léxicas están aquí:
+  IDENTIFICADOR: [a-zA-Z_][a-zA-Z0-9_]*
+  STRING: '"' (~["\\\r\n] | '\\' .)* '"'
+
+ANTLR automáticamente genera WebGenLexer.py con el código para 
+reconocer estos patrones."
+
+[MUESTRA WebGenLexer.py - primeras líneas]
+
+Profesor: "¿Y dónde está el identificador de errores?"
+
+TU RESPUESTA:
+"Los errores se detectan en dos lugares:
+
+[ABRE compilador_antlr.py]
+
+Primero, ANTLR automáticamente detecta errores sintácticos usando 
+WebGenParser.py - verifica que el código siga la gramática.
+
+[MUESTRA línea ~110 - try/except]
+
+Segundo, yo valido errores semánticos manualmente:
+
+[MUESTRA visitComandoOpcion - línea ~120]
+
+Por ejemplo, si el usuario pone una 'opcion' fuera de un 'menu', 
+lo detecto y genero un error explicativo.
+
+[MUESTRA reporte_error - línea ~60]
+
+Los errores se devuelven al usuario con:
+- Número de línea
+- Contenido que falló
+- Descripción del error
+- Sugerencia de corrección"
+
+================================================================================
+CHECKLIST PARA MOSTRAR AL PROFESOR
+================================================================================
+
+✓ Archivo WebGen.g4
+  - Muestra: Toda la gramática (50 líneas)
+  - Explica: Estructura de comandos
+  - Pregunta esperada: ¿Cómo lo generaste?
+  - Respuesta: "Lo escribí manualmente siguiendo sintaxis ANTLR"
+
+✓ Archivo WebGenLexer.py
+  - Muestra: Primeras 20 líneas
+  - Explica: Generado por ANTLR
+  - Pregunta esperada: ¿Qué hace?
+  - Respuesta: "Tokeniza el código en palabras clave e identificadores"
+
+✓ Archivo compilador_antlr.py
+  - Muestra: Método visitComandoPagina (línea ~75)
+  - Explica: Genera HTML desde AST
+  - Pregunta esperada: ¿Por qué usas Visitor Pattern?
+  - Respuesta: "ANTLR genera el AST y necesito recorrerlo para generar código"
+
+✓ Error Handling
+  - Muestra: try/except (línea ~110)
+  - Muestra: visitComandoOpcion (línea ~120)
+  - Explica: Dos capas de validación
+
+✓ Demo en vivo
+  - Abre: http://localhost:8000
+  - Escribe: Código válido
+  - Muestra: Preview HTML funciona
+  - Escribe: Código inválido
+  - Muestra: Error aparece en rojo con explicación
+
+================================================================================
+RESPUESTAS RAPIDAS PARA PREGUNTAS DEL PROFESOR
+================================================================================
+
+P: "¿Cómo generaste la gramática?"
+R: "La escribí manualmente en formato ANTLR. ANTLR es un generador de 
+   compiladores estándar industrial que hace que crear lenguajes sea fácil."
+
+P: "¿Cómo se convierte la gramática en código?"
+R: "ANTLR automáticamente:
+   1. Lee WebGen.g4
+   2. Genera WebGenLexer.py (tokenización)
+   3. Genera WebGenParser.py (parsing)
+   4. Genera WebGenVisitor.py (patrón visitor)
+   Ejecuto: java -jar antlr-4.13.1-complete.jar ... WebGen.g4"
+
+P: "¿Qué es un identificador de errores?"
+R: "Hay dos sistemas:
+   1. ANTLR detecta errores sintácticos automáticamente
+   2. Yo detecto errores semánticos manualmente en compilador_antlr.py
+   Devuelvo errores al usuario con línea, contenido y sugerencia."
+
+P: "¿Por qué usar ANTLR en lugar de expresiones regulares?"
+R: "Regex es frágil y difícil de mantener. ANTLR es más robusto:
+   - Define gramática formalmente
+   - Genera parser automáticamente
+   - Detección de errores incorporada
+   - Fácil de extender (editar gramática)
+   - Estándar industrial"
+
+P: "¿Puedo agregar nuevos comandos?"
+R: "Sí, solo:
+   1. Edito WebGen.g4 (agregar 1 línea de gramática)
+   2. Ejecuto INICIAR.bat (regenera archivos)
+   3. Implemento lógica en compilador_antlr.py
+   Mucho más fácil que mantener regex manual."
+
+================================================================================

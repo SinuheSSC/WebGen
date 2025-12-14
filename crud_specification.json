@@ -1,0 +1,13 @@
+{
+  "database": "EmpresaDB",
+  "table": "Empleados",
+  "fields": [
+    "ID",
+    "Nombre_Completo",
+    "Email_Corporativo",
+    "Departamento",
+    "Fecha_Contratacion",
+    "Salario",
+    "Estado_Activo"
+  ]
+}

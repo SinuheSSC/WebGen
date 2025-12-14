@@ -1,0 +1,188 @@
+WebGen ANTLR v2.0 - INICIO RAPIDO
+===================================
+
+PASO 1: INICIALIZAR
+-------------------
+Abre Command Prompt o PowerShell en c:\LenguAuto\PROYECTOU2
+
+Ejecuta:
+    .\INICIAR.bat 
+
+Esto verifica/crea el virtual environment, instala dependencias 
+y genera los archivos ANTLR si es necesario.
+
+PASO 2: INICIAR SERVIDOR
+------------------------
+En la misma ventana, ejecuta:
+     .\SERVIDOR.bat
+
+O en otra ventana:
+    python servidor_universal.py
+
+Deberías ver:
+    🌐 SERVIDOR UNIVERSAL WEBGEN
+    📍 http://localhost:8000
+    ...
+
+PASO 3: ABRIR EN NAVEGADOR
+---------------------------
+Abre tu navegador y ve a:
+    http://localhost:8000
+
+Deberías ver el IDE WebGen.
+
+PASO 4: ESCRIBIR CODIGO
+-----------------------
+En el editor de la izquierda, escribe código WebGen:
+
+    pagina MiSitio
+    titulo "Bienvenido"
+    texto "Hola mundo"
+    menu
+    opcion "Inicio" enlace "index.html"
+    opcion "Contacto" enlace "contact.html"
+    fin pagina
+
+El preview HTML se actualizará automáticamente a la derecha.
+
+PASO 5: DESCARGAR
+-----------------
+Usa el botón "Descargar HTML" para guardar la página.
+
+---
+
+ACCESOS DIRECTOS
+================
+
+Compilar código:         Click en botón "Compilar" o espera 2 segundos
+Ver errores:             En la sección "Errores" del IDE
+Probar servidor:         Click en "Probar Servidor"
+Ver página guardada:     Click en el enlace azul en "Resultado"
+Descargar HTML:          Click en "Descargar HTML"
+
+---
+
+DOCUMENTACION
+=============
+
+README_COMANDOS.md       - Referencia de todos los comandos
+INICIO_RAPIDO.md         - Guía completa de inicio
+ANTLR_COMPILADOR.md      - Cómo funciona ANTLR
+IMPLEMENTACION_ANTLR.md  - Detalles técnicos
+
+---
+
+PROBLEMAS COMUNES
+=================
+
+P: "Puerto 8000 ya está en uso"
+R: Cambia el puerto en servidor_universal.py línea ~290
+   Busca: httpd = HTTPServer(('localhost', 8000), ...)
+   Cambia 8000 por 8001 u otro puerto
+
+P: "Python no encontrado"
+R: Asegúrate que Python esté en PATH
+   Verifica: python --version
+   O usa la ruta completa al ejecutable
+
+P: "Virtual environment error"
+R: Ejecuta INICIAR.bat nuevamente
+   O manualmente: python -m venv .venv
+
+P: "Archivos ANTLR no se regeneran"
+R: Asegúrate que Java esté instalado
+   Verifica: java -version
+   ANTLR necesita Java para generar los archivos
+
+P: "El IDE no carga"
+R: Intenta limpiar el caché del navegador
+   O usa una ventana de incógnito
+   Verifica la consola (F12) para errores
+
+---
+
+COMANDOS BASICOS
+================
+
+pagina NOMBRE           - Inicia una página
+fin pagina             - Cierra la página
+
+titulo "Texto"         - Título principal
+subtitulo "Texto"      - Subtítulo
+texto "Párrafo"        - Párrafo de texto
+
+menu                   - Inicia bloque menú
+opcion "Texto" enlace "url"  - Item de menú
+
+boton "Texto" enlace "url"   - Botón destacado
+enlace "Texto" enlace "url"  - Enlace simple
+
+seccion NOMBRE         - Sección tematética
+tarjeta "Título"       - Componente tarjeta
+fin tarjeta            - Cierra tarjeta
+
+imagen "url"           - Inserta imagen
+lista "item1, item2"   - Lista con items
+
+base_datos NOMBRE      - Define base de datos
+tabla NOMBRE           - Define tabla
+campo NOMBRE           - Define campo
+
+linea simple/doble     - Línea separadora
+
+---
+
+EJEMPLO COMPLETO
+================
+
+pagina MiPortafolio
+titulo "Mi Portafolio Web"
+subtitulo "Trabajos y Proyectos"
+
+menu
+opcion "Inicio" enlace "#"
+opcion "Proyectos" enlace "projects.html"
+opcion "Contacto" enlace "contact.html"
+
+seccion SOBRE_MI
+texto "Soy un desarrollador apasionado..."
+linea doble
+
+seccion PROYECTOS
+tarjeta "Proyecto 1"
+texto "Descripción del proyecto..."
+boton "Ver Mas" enlace "project1.html"
+fin tarjeta
+
+tarjeta "Proyecto 2"
+texto "Otro proyecto interesante..."
+boton "Ver Mas" enlace "project2.html"
+fin tarjeta
+
+seccion CONTACTO
+base_datos contactos
+tabla mensajes
+campo nombre
+campo email
+campo mensaje
+
+texto "Puedes contactarme en:"
+enlace "Email" enlace "mailto:email@example.com"
+
+fin pagina
+
+---
+
+¿NECESITAS AYUDA?
+=================
+
+Abre la consola del navegador (F12) para ver errores
+Revisa INICIO_RAPIDO.md para guía completa
+Consulta README_COMANDOS.md para sintaxis detallada
+Mira el servidor_universal.py línea ~285 para ver el endpoint /compilar
+
+---
+
+Versión: 2.0 con ANTLR
+Fecha: 3 de Diciembre de 2025
+Estado: Completamente funcional ✓

@@ -1,0 +1,771 @@
+================================================================================
+EXPLICACION COMPLETA: COMO FUNCIONA WEBGEN CON ANTLR
+================================================================================
+
+                      FLUJO GENERAL DEL PROYECTO
+                      ========================
+
+    USUARIO ESCRIBE CODIGO          SERVIDOR COMPILA            USUARIO VE RESULTADO
+    ==================              =================           ====================
+    
+    IDE (Navegador)                 Backend (Python)            Preview HTML
+    +-----------+                   +----------+                +--------+
+    | Editor    |                   |Compilador|                |   <h1> |
+    | WebGen    |  ----POST---->    |  ANTLR   |  ----JSON---> |  HTML  |
+    | Code      |                   |          |                |        |
+    +-----------+                   +----------+                +--------+
+
+
+================================================================================
+PASO 1: EL USUARIO ESCRIBE CODIGO EN EL IDE
+================================================================================
+
+Ubicación: ide_profesional.html (en tu navegador)
+
+El usuario abre http://localhost:8000 y ve:
+
+┌─────────────────────────────────────────────────────────────────┐
+│  WEBGEN IDE                                                     │
+├─────────────────────────┬───────────────────────────────────────┤
+│ EDITOR (izquierda)      │ PREVIEW (derecha)                     │
+│                         │                                       │
+│ pagina MiSitio          │                                       │
+│ titulo "Hola"           │ [HTML renderizado aquí]               │
+│ texto "Contenido"       │                                       │
+│ fin pagina              │                                       │
+│                         │                                       │
+│ [COMPILAR] [Descargar]  │ [Errores]                            │
+└─────────────────────────┴───────────────────────────────────────┘
+
+JAVASCRIPT (en ide_profesional.html):
+  - Detecta cambios en el editor
+  - Espera 2 segundos sin escribir
+  - Envía el código al servidor (POST /compilar)
+  - Recibe HTML + errores en JSON
+  - Actualiza el preview automáticamente
+
+Código JavaScript clave (línea ~420):
+```javascript
+function compilarCodigo() {
+    const codigo = editor.getValue();
+    fetch('/compilar', {
+        method: 'POST',
+        body: codigo,
+        headers: {'Content-Type': 'text/plain'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById('preview').innerHTML = data.html;
+        mostrarErrores(data.errores);
+    });
+}
+```
+
+================================================================================
+PASO 2: EL SERVIDOR RECIBE EL CODIGO (Python)
+================================================================================
+
+Ubicación: servidor_universal.py (en tu computadora)
+
+Cuando el IDE envía POST /compilar:
+
+```
+HTTP POST /compilar
+Content-Type: text/plain
+Body: "pagina MiSitio\ntitulo \"Hola\"\nfin pagina"
+      ↓
+servidor_universal.py línea ~285
+do_POST() method
+      ↓
+Lee el cuerpo de la solicitud
+      ↓
+Extrae el código WebGen
+      ↓
+Intenta compilar con ANTLR
+      ↓
+Crea respuesta JSON
+      ↓
+HTTP 200 OK
+{"html": "<h1>Hola</h1>...", "errores": [], "exito": true}
+```
+
+Código Python clave (servidor_universal.py línea ~310):
+
+```python
+def do_POST(self):
+    content_length = int(self.headers.get('Content-Length', 0))
+    codigo = self.rfile.read(content_length).decode('utf-8')
+    
+    # OPCION 1: Compilar con ANTLR
+    resultado = compilar_con_antlr(codigo)
+    
+    # FALLBACK: Si ANTLR falla
+    if not resultado.get("exito", True):
+        compilador = CompiladorUniversal()
+        resultado = compilador.compilar(codigo)
+    
+    # Enviar respuesta JSON
+    response = json.dumps(resultado)
+    self.send_response(200)
+    self.send_header('Content-Type', 'application/json')
+    self.end_headers()
+    self.wfile.write(response.encode())
+```
+
+================================================================================
+PASO 3: COMPILACION CON ANTLR (LO MAS IMPORTANTE)
+================================================================================
+
+Ubicación: compilador_antlr.py
+
+CADENA DE COMPILACION ANTLR:
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                                                                          │
+│  CODIGO WEBGEN (texto plano)                                           │
+│  "pagina MiSitio"                                                      │
+│  "titulo \"Bienvenido\""                                               │
+│  "fin pagina"                                                          │
+│                           ↓                                            │
+│  1. InputStream: Convierte a flujo de caracteres                       │
+│     "p" "a" "g" "i" "n" "a" " " "M" "i" "S" "i" "t" "i" "o"           │
+│                           ↓                                            │
+│  2. WebGenLexer (analizador léxico)                                    │
+│     Generado por ANTLR automáticamente                                 │
+│     Convierte caracteres en TOKENS                                     │
+│     Resultado: [PAGINA, IDENTIFICADOR("MiSitio")]                      │
+│                           ↓                                            │
+│  3. CommonTokenStream: Flujo de tokens ordenado                        │
+│     [PAGINA, IDENTIFICADOR("MiSitio"), NEWLINE, TITULO, ...]          │
+│                           ↓                                            │
+│  4. WebGenParser (analizador sintáctico)                               │
+│     Generado por ANTLR automáticamente                                 │
+│     Verifica estructura según WebGen.g4                                │
+│     Crea AST (Árbol de Sintaxis Abstracta)                             │
+│                                                                        │
+│     AST:                                                               │
+│     programa                                                           │
+│       ├─ comando: comandoPagina                                        │
+│       │   ├─ 'pagina'                                                  │
+│       │   └─ IDENTIFICADOR: "MiSitio"                                  │
+│       ├─ comando: comandoTitulo                                        │
+│       │   ├─ 'titulo'                                                  │
+│       │   └─ STRING: "Bienvenido"                                      │
+│       └─ comando: comandoFinPagina                                     │
+│           └─ 'fin' 'pagina'                                            │
+│                           ↓                                            │
+│  5. CompiladoWebGenANTLR.visitPrograma() (Visitor Pattern)            │
+│     Recorre el AST y ejecuta lógica para cada nodo                     │
+│     Genera HTML dinámicamente                                          │
+│                           ↓                                            │
+│  HTML GENERADO (resultado final)                                       │
+│  "<!DOCTYPE html>..."                                                  │
+│  "<h1>Bienvenido</h1>"                                                 │
+│  "...</html>"                                                          │
+│                                                                        │
+└──────────────────────────────────────────────────────────────────────────┘
+
+
+DETALLES DE CADA FASE:
+
+┌─ FASE 1: LEXING (Tokenización) ──────────────────────────────┐
+│                                                              │
+│  WebGenLexer.py (generado por ANTLR)                        │
+│  Reglas definidas en WebGen.g4:                             │
+│                                                              │
+│  Token NAME    Patrón              Ejemplo                  │
+│  ─────────────────────────────────────────────────────────  │
+│  PAGINA        'pagina'            pagina                   │
+│  TITULO        'titulo'            titulo                   │
+│  IDENTIFICADOR [a-zA-Z_][0-9a-z]* MiSitio, Usuario123      │
+│  STRING        "..." (sin comillas) Hola, Mi Página        │
+│  WS            espacios/tabs       (se ignora)             │
+│  COMMENT       # ...               (se ignora)             │
+│                                                              │
+│  Entrada:  pagina MiSitio                                   │
+│  Salida:   [PAGINA, WS, IDENTIFICADOR("MiSitio")]          │
+│            El WS se descarta                               │
+│  Final:    [PAGINA, IDENTIFICADOR("MiSitio")]              │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+
+┌─ FASE 2: PARSING (Análisis Sintáctico) ─────────────────────┐
+│                                                              │
+│  WebGenParser.py (generado por ANTLR)                       │
+│  Reglas definidas en WebGen.g4:                             │
+│                                                              │
+│  programa: comando+ EOF;                                    │
+│                                                              │
+│  comando: comandoPagina | comandoTitulo | ... ;            │
+│                                                              │
+│  comandoPagina: 'pagina' IDENTIFICADOR;                     │
+│  comandoTitulo: 'titulo' STRING;                            │
+│  comandoFinPagina: 'fin' 'pagina';                          │
+│                                                              │
+│  Entrada tokens: [PAGINA, IDENTIFICADOR("MiSitio")]        │
+│                                                              │
+│  Verifica estructura:                                       │
+│    - ¿Empieza con palabra clave 'pagina'? ✓               │
+│    - ¿Sigue un IDENTIFICADOR? ✓                            │
+│    - ¿Es fin de comando? ✓ (newline implícito)            │
+│                                                              │
+│  Resultado: Crea nodo AST de tipo ComandoPagina            │
+│  └─ nombre: "MiSitio"                                       │
+│                                                              │
+│  Si hay error (ej: "pagina 123" - numero en vez de ID):    │
+│    ANTLR lo detecta automáticamente                         │
+│    Error: "Expected IDENTIFICADOR at line 1"               │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+
+┌─ FASE 3: VISITING (Generación de Código) ───────────────────┐
+│                                                              │
+│  CompiladoWebGenANTLR (compilador_antlr.py línea ~60)      │
+│  Hereda de WebGenVisitor (generado por ANTLR)              │
+│                                                              │
+│  El AST se recorre recursivamente:                          │
+│                                                              │
+│  visitPrograma(ctx):                                        │
+│    ├─ self.html = "<html>..."                              │
+│    ├─ visitChildren(ctx)  # Visita cada comando            │
+│    │   ├─ visitComandoPagina(ctx)                          │
+│    │   │   nombre = ctx.IDENTIFICADOR().getText()          │
+│    │   │   # Cambiar título de la página                   │
+│    │   │   self.html = self.html.replace(                  │
+│    │   │       'Sistema WebGen', nombre)                   │
+│    │   │                                                    │
+│    │   ├─ visitComandoTitulo(ctx)                          │
+│    │   │   titulo = ctx.STRING().getText()[1:-1]           │
+│    │   │   self.html += f'<h2>{titulo}</h2>'              │
+│    │   │                                                    │
+│    │   └─ visitComandoFinPagina(ctx)                       │
+│    │       # Solo confirmar fin                            │
+│    │                                                        │
+│    └─ return {"html": self.html, ...}                      │
+│                                                              │
+│  Salida final: HTML renderizable                           │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+
+
+PASO 3A: EJEMPLO CONCRETO - "pagina MiSitio"
+
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  INPUT: "pagina MiSitio"                                   │
+│                                                             │
+│  1. LEXER detecta:                                         │
+│     - 'pagina' → Token: PAGINA                             │
+│     - ' ' → (ignorado - whitespace)                        │
+│     - 'MiSitio' → Token: IDENTIFICADOR("MiSitio")          │
+│                                                             │
+│     Resultado: [PAGINA, IDENTIFICADOR("MiSitio")]          │
+│                                                             │
+│  2. PARSER verifica regla:                                 │
+│     comando → comandoPagina                                │
+│     comandoPagina → 'pagina' IDENTIFICADOR                 │
+│                                                             │
+│     ¿Tenemos PAGINA? Sí ✓                                  │
+│     ¿Tenemos IDENTIFICADOR? Sí ✓                           │
+│     ¿Coincide la regla? Sí ✓                               │
+│                                                             │
+│     AST creado:                                            │
+│     comandoPagina                                          │
+│       └─ IDENTIFICADOR: "MiSitio"                          │
+│                                                             │
+│  3. VISITOR ejecuta:                                       │
+│     visitComandoPagina(ctx):                               │
+│       nombre = "MiSitio"                                   │
+│       self.html = self.html.replace(                       │
+│           'Sistema WebGen', 'MiSitio')                     │
+│       print(f"✅ Página: MiSitio")                         │
+│                                                             │
+│  OUTPUT: Página HTML actualizada con título "MiSitio"     │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+
+
+PASO 3B: EJEMPLO CON ERROR - "pagina 123"
+
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  INPUT: "pagina 123"                                       │
+│                                                             │
+│  1. LEXER detecta:                                         │
+│     - 'pagina' → Token: PAGINA ✓                           │
+│     - ' ' → (ignorado)                                     │
+│     - '123' → Token: NUMERO (no es IDENTIFICADOR)          │
+│                                                             │
+│     Resultado: [PAGINA, NUMERO("123")]                     │
+│                                                             │
+│  2. PARSER intenta verificar:                              │
+│     comando → comandoPagina                                │
+│     comandoPagina → 'pagina' IDENTIFICADOR                 │
+│                                                             │
+│     ¿Tenemos PAGINA? Sí ✓                                  │
+│     ¿Tenemos IDENTIFICADOR? NO ✗                           │
+│     ¿Encontramos NUMERO? Sí (pero esperamos IDENTIFICADOR) │
+│                                                             │
+│     ANTLR genera automáticamente:                          │
+│     ERROR: "Expected IDENTIFICADOR at line 1 column 7"    │
+│            "Found: NUMERO"                                 │
+│                                                             │
+│  3. El compilador devuelve:                                │
+│     {                                                       │
+│       "exito": false,                                       │
+│       "errores": [                                          │
+│         {                                                   │
+│           "linea": 1,                                       │
+│           "error": "Expected IDENTIFICADOR"                │
+│           "contenido": "pagina 123"                        │
+│         }                                                   │
+│       ],                                                    │
+│       "html": "<html>Error...</html>"                      │
+│     }                                                       │
+│                                                             │
+│  4. El IDE recibe JSON y muestra error al usuario          │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+
+================================================================================
+PASO 4: EL IDE RECIBE LA RESPUESTA
+================================================================================
+
+El servidor responde con JSON:
+
+```json
+{
+  "html": "<!DOCTYPE html><html>...<h1>Bienvenido</h1>...</html>",
+  "crud": {
+    "database": "",
+    "table": "",
+    "fields": []
+  },
+  "errores": [],
+  "exito": true
+}
+```
+
+JavaScript en ide_profesional.html (línea ~450):
+
+```javascript
+.then(data => {
+    // Actualizar preview HTML
+    document.getElementById('preview').innerHTML = data.html;
+    
+    // Si hay errores, mostrarlos
+    if (data.errores.length > 0) {
+        mostrarErrores(data.errores);  // Red section con detalles
+    } else {
+        document.getElementById('errores').innerHTML = '';
+    }
+})
+```
+
+RESULTADO EN NAVEGADOR:
+- La sección de preview (derecha) muestra el HTML renderizado
+- Si hay errores, los muestra en color rojo con detalles
+- Todo ocurre EN TIEMPO REAL (automático cada 2 segundos)
+
+================================================================================
+RESUMEN VISUAL COMPLETO
+================================================================================
+
+                        ┌─────────────────────┐
+                        │  USUARIO EN NAVEGADOR│
+                        │  (ide_profesional.html)
+                        └──────────┬──────────┘
+                                   │ (escribe código)
+                                   ▼
+                        ┌─────────────────────┐
+                        │  CODIGO WEBGEN      │
+                        │ pagina MiSitio      │
+                        │ titulo "Hola"       │
+                        │ fin pagina          │
+                        └──────────┬──────────┘
+                                   │ (POST /compilar)
+                                   ▼
+                    ┌──────────────────────────────┐
+                    │  SERVIDOR (servidor_universal.py)
+                    └──────────┬───────────────────┘
+                               │
+                    ┌──────────▼───────────┐
+                    │  compilar_con_antlr()│
+                    └──────────┬───────────┘
+                               │
+            ┌──────────────────┼──────────────────┐
+            ▼                  ▼                  ▼
+        ┌────────┐         ┌────────┐        ┌────────┐
+        │ Lexer  │         │ Parser │        │Visitor │
+        │ ANTLR  │────────▶│ ANTLR  │───────▶│Pattern │
+        │        │         │        │        │        │
+        │Tokens  │         │ AST    │        │  HTML  │
+        └────────┘         └────────┘        └────────┘
+                                                   │
+                                    ┌──────────────┼──────────────┐
+                                    ▼              ▼              ▼
+                            ┌─────────────┐ ┌────────────┐ ┌──────────┐
+                            │ HTML        │ │ CRUD Data  │ │ Errores  │
+                            │ Generado    │ │            │ │          │
+                            └─────────────┘ └────────────┘ └──────────┘
+                                    │              │              │
+                                    └──────────────┼──────────────┘
+                                                   │ (JSON Response)
+                                                   ▼
+                    ┌──────────────────────────────┐
+                    │  IDE JavaScript              │
+                    │  (ide_profesional.html)      │
+                    │  - Actualiza preview HTML    │
+                    │  - Muestra errores (si hay)  │
+                    │  - En TIEMPO REAL            │
+                    └──────────────────────────────┘
+                                   │
+                                   ▼
+                        ┌──────────────────────┐
+                        │  USUARIO VE RESULTADO│
+                        │  HTML en navegador   │
+                        │  Errores en rojo     │
+                        └──────────────────────┘
+
+================================================================================
+GRAMATICA ANTLR - COMO DEFINE EL LENGUAJE
+================================================================================
+
+Ubicación: WebGen.g4 (50 líneas)
+
+La gramática es como una RECETA que dice:
+  "Un programa WebGen está formado de uno o más comandos"
+  "Un comando puede ser pagina, titulo, texto, etc."
+  "Cada comando tiene una estructura específica"
+
+┌─ Estructura general ──────────────────────────────────┐
+│                                                       │
+│  // Punto de entrada                                 │
+│  programa: comando+ EOF;                             │
+│                                                       │
+│  // Todos los tipos de comando posibles              │
+│  comando                                             │
+│      : comandoPagina                                 │
+│      | comandoTitulo                                 │
+│      | comandoTexto                                  │
+│      | comandoFinPagina                              │
+│      | ... (más comandos)                            │
+│      ;                                               │
+│                                                       │
+│  // Estructura de cada comando                       │
+│  comandoPagina: 'pagina' IDENTIFICADOR;              │
+│  comandoTitulo: 'titulo' STRING;                     │
+│  comandoTexto: 'texto' STRING;                       │
+│  comandoFinPagina: 'fin' 'pagina';                   │
+│                                                       │
+│  // Definición de tokens (palabras clave)            │
+│  IDENTIFICADOR: [a-zA-Z_][a-zA-Z0-9_]*;             │
+│  STRING: '"' (~["\\\r\n] | '\\' .)* '"';             │
+│  WS: [ \t\r\n]+ -> skip;                             │
+│                                                       │
+└───────────────────────────────────────────────────────┘
+
+VENTAJA: Si quieres agregar un nuevo comando:
+
+Ahora:  (sin ANTLR)
+  - Cambias regex en compilador_basico.py
+  - Añades validación manual
+  - Mantienes sincronizado
+  - Frágil, fácil de romper
+
+Con ANTLR:  (lo que tienes ahora)
+  - Editas WebGen.g4 (agregar 1 línea)
+  - Ejecutas INICIAR.bat (regenera archivos)
+  - Implementas lógica en compilador_antlr.py
+  - ANTLR se encarga del parsing automáticamente
+  - Mucho más robusto
+
+================================================================================
+FALLBACK - QUE PASA SI ANTLR FALLA
+================================================================================
+
+En servidor_universal.py (línea ~310):
+
+```python
+# OPCION 1: Compilar con ANTLR
+resultado = compilar_con_antlr(codigo)
+
+# FALLBACK: Si ANTLR falla, usar compilador original
+if not resultado.get("exito", True):
+    compilador = CompiladorUniversal()
+    resultado = compilador.compilar(codigo)
+```
+
+VENTAJA: El proyecto no falla aunque ANTLR tenga un problema
+
+EJEMPLO:
+  1. Usuario escribe código inválido
+  2. ANTLR lo intenta parsear
+  3. Si ANTLR genera excepción (error interno)
+  4. El servidor automáticamente intenta compilador_basico.py
+  5. Si compilador_basico también falla
+  6. Devuelve error al usuario
+  7. IDE muestra mensaje de error
+
+================================================================================
+ARCHIVO DE CONFIGURACION - COMO ANTLR SABE QUE ES VALIDO
+================================================================================
+
+WebGen.g4 es como un MANUAL de reglas:
+
+Si veo:    pagina MiSitio
+           ↓ (palabra clave)  (identificador)
+           Se DEBE cumplir la regla:
+           comandoPagina: 'pagina' IDENTIFICADOR;
+           ✓ Sí cumple
+
+Si veo:    titulo "Hola Mundo"
+           ↓ (palabra clave)  (string entre comillas)
+           Se DEBE cumplir la regla:
+           comandoTitulo: 'titulo' STRING;
+           ✓ Sí cumple
+
+Si veo:    pagina 123
+           ↓ (palabra clave)  (numero, no identificador)
+           Se DEBE cumplir la regla:
+           comandoPagina: 'pagina' IDENTIFICADOR;
+           ✗ NO cumple - ERROR
+
+================================================================================
+COMO ANTLR GENERA CODIGO AUTOMATICAMENTE
+================================================================================
+
+ANTES: Tenías que escribir manualmente lexer y parser
+  - Regex para cada patrón
+  - Código para procesar tokens
+  - Validación manual
+  - Fácil de cometer errores
+
+AHORA: ANTLR genera TODO automáticamente
+  - Escribes gramática (50 líneas)
+  - ANTLR genera:
+    - WebGenLexer.py (~300 líneas - generado)
+    - WebGenParser.py (~1000 líneas - generado)
+    - WebGenVisitor.py (~200 líneas - generado)
+  - Total: ~1500 líneas de código generado
+  - Solo tocas compilador_antlr.py (300 líneas - tu código)
+
+COMANDO QUE GENERA TODO:
+  java -jar antlr-4.13.1-complete.jar -Dlanguage=Python3 -visitor WebGen.g4
+
+LO QUE HACE:
+  1. Lee WebGen.g4
+  2. Analiza las reglas
+  3. Genera máquina de estados para lexer
+  4. Genera máquina de estados para parser
+  5. Genera métodos visit para cada regla
+  6. Crea archivos Python listos para usar
+
+RESULTADO: Código robusto y mantenible
+
+================================================================================
+FLUJO COMPLETO - EJEMPLO PASO A PASO
+================================================================================
+
+EJEMPLO: Usuario escribe en el IDE
+
+    pagina MiPortafolio
+    titulo "Mi Portafolio"
+    texto "Soy un desarrollador"
+    menu
+    opcion "Inicio" enlace "index.html"
+    opcion "Contacto" enlace "contact.html"
+    fin pagina
+
+┌─ PASO 1: IDE envía POST ──────────────────────────────────────────┐
+│                                                                    │
+│  POST /compilar HTTP/1.1                                          │
+│  Host: localhost:8000                                             │
+│  Content-Type: text/plain                                         │
+│  Content-Length: 145                                              │
+│                                                                    │
+│  pagina MiPortafolio                                              │
+│  titulo "Mi Portafolio"                                           │
+│  texto "Soy un desarrollador"                                     │
+│  ...                                                              │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ PASO 2: Servidor recibe (servidor_universal.py do_POST) ────────┐
+│                                                                    │
+│  def do_POST(self):                                               │
+│      codigo = self.rfile.read(...)  # Lee el cuerpo              │
+│      resultado = compilar_con_antlr(codigo)  # Compila           │
+│      self.wfile.write(json.dumps(resultado))  # Devuelve JSON    │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ PASO 3: compilar_con_antlr (compilador_antlr.py) ───────────────┐
+│                                                                    │
+│  a) InputStream: Convierte string a flujo                         │
+│                                                                    │
+│  b) WebGenLexer: Tokeniza                                         │
+│     pagina → [PAGINA]                                             │
+│     MiPortafolio → [IDENTIFICADOR("MiPortafolio")]                │
+│     \n → (ignorado)                                               │
+│     titulo → [TITULO]                                             │
+│     "Mi Portafolio" → [STRING("Mi Portafolio")]                   │
+│     ... (continúa)                                                │
+│                                                                    │
+│     Resultado tokens:                                             │
+│     [PAGINA, IDENTIFICADOR, TITULO, STRING, TEXTO, STRING, ...]  │
+│                                                                    │
+│  c) WebGenParser: Crea AST                                        │
+│     programa                                                      │
+│       ├─ comando: ComandoPagina(nombre="MiPortafolio")           │
+│       ├─ comando: ComandoTitulo(texto="Mi Portafolio")           │
+│       ├─ comando: ComandoTexto(texto="Soy un...")                │
+│       ├─ comando: ComandoMenu()                                   │
+│       │   ├─ ComandoOpcion(...)                                   │
+│       │   └─ ComandoOpcion(...)                                   │
+│       └─ comando: ComandoFinPagina()                              │
+│                                                                    │
+│  d) CompiladoWebGenANTLR.visitPrograma(): Genera HTML            │
+│                                                                    │
+│     visitComandoPagina(ctx):                                      │
+│       nombre = "MiPortafolio"                                     │
+│       self.html = self.html.replace("Sistema WebGen", nombre)    │
+│                                                                    │
+│     visitComandoTitulo(ctx):                                      │
+│       texto = "Mi Portafolio"                                     │
+│       self.html += f'<h2>{texto}</h2>'                           │
+│                                                                    │
+│     visitComandoTexto(ctx):                                       │
+│       texto = "Soy un desarrollador"                              │
+│       self.html += f'<p>{texto}</p>'                             │
+│                                                                    │
+│     visitComandoMenu(ctx):                                        │
+│       self.html += '<div class="menu">'                           │
+│                                                                    │
+│     visitComandoOpcion(ctx):                                      │
+│       texto = "Inicio"                                            │
+│       enlace = "index.html"                                       │
+│       self.html += f'<a href="{enlace}">{texto}</a>'            │
+│       ... (repetir para "Contacto")                               │
+│                                                                    │
+│  e) Resultado final:                                              │
+│     self.html = "<!DOCTYPE html><html><head>..."                 │
+│     self.crud_data = {...}                                        │
+│     self.errores = []                                             │
+│                                                                    │
+│     return {                                                      │
+│       "html": "<!DOCTYPE html>...",                               │
+│       "crud": {...},                                              │
+│       "errores": [],                                              │
+│       "exito": true                                               │
+│     }                                                              │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ PASO 4: IDE recibe JSON y actualiza preview ────────────────────┐
+│                                                                    │
+│  fetch('/compilar', {...})                                        │
+│    .then(response => response.json())                             │
+│    .then(data => {                                                │
+│      // Actualizar preview                                        │
+│      document.getElementById('preview').innerHTML = data.html;    │
+│      // Mostrar resultado                                         │
+│      console.log("Compilación exitosa!");                         │
+│    })                                                              │
+│    .catch(error => console.error(error));                         │
+│                                                                    │
+│  RESULTADO EN NAVEGADOR:                                          │
+│  ┌─ PREVIEW ──────────────────┐                                   │
+│  │ Mi Portafolio (titulo)      │                                  │
+│  │ Soy un desarrollador        │                                  │
+│  │ [Inicio] [Contacto] (menu)  │                                  │
+│  └────────────────────────────┘                                   │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+
+================================================================================
+DIFERENCIA CON COMPILADOR SIN ANTLR (compilador_basico.py)
+================================================================================
+
+COMPILADOR BASICO (Regex - forma antigua):
+
+```python
+def compilar(self, codigo):
+    for linea in codigo.split('\n'):
+        if linea.startswith('pagina '):
+            # Extrae manualmente
+            nombre = linea.split()[1]
+            # Valida manualmente
+            if not nombre.isidentifier():
+                self.errores.append(...)
+            # Genera manualmente
+            self.html += ...
+        elif linea.startswith('titulo "'):
+            # Extrae con split('"')
+            # Valida
+            # Genera
+            ...
+        # ... más comandos
+```
+
+PROBLEMAS:
+- Frágil (un quote mal colocado rompe todo)
+- Mantenimiento manual
+- Difícil extender
+- Propenso a errores
+
+COMPILADOR CON ANTLR (forma nueva):
+
+```python
+class CompiladoWebGenANTLR(WebGenVisitor):
+    def visitComandoPagina(self, ctx):
+        # ANTLR ya validó la estructura
+        # ANTLR ya extrajo los datos
+        # Solo implementa lógica
+        nombre = ctx.IDENTIFICADOR().getText()
+        self.html += ...
+    
+    def visitComandoTitulo(self, ctx):
+        # ANTLR ya validó la estructura
+        texto = ctx.STRING().getText()[1:-1]
+        self.html += ...
+```
+
+VENTAJAS:
+- ANTLR se encarga de parsing automáticamente
+- Validación robusta
+- Extender es fácil (editar gramática)
+- Menos propenso a errores
+- Código más limpio
+
+================================================================================
+RESUMEN FINAL - QUE APRENDISTE
+================================================================================
+
+1. USUARIO ESCRIBE (IDE)
+   ↓
+2. ENVIA POST AL SERVIDOR (JSON)
+   ↓
+3. SERVIDOR RECIBE Y COMPILA CON ANTLR
+   ├─ LEXER: Convierte en tokens
+   ├─ PARSER: Crea AST (árbol)
+   └─ VISITOR: Genera HTML desde AST
+   ↓
+4. SERVIDOR RESPONDE JSON (HTML + Errores)
+   ↓
+5. IDE ACTUALIZA PREVIEW (Tiempo real)
+   ↓
+6. USUARIO VE RESULTADO
+
+ANTLR AUTOMATIZA TODO EXCEPTO LA LOGICA FINAL
+
+Sin ANTLR: Tendrías que escribir 1500 líneas de parsing
+Con ANTLR: ANTLR las genera automáticamente, tú solo escribes 300 líneas
+
+GRAMATICA (WebGen.g4): Define QUE es válido
+LEXER/PARSER: ANTLR genera automáticamente
+VISITOR: Tú definas QUE hacer con cada parte
+
+¡RESULTADO: Compilador profesional y mantenible! 
+
+================================================================================
